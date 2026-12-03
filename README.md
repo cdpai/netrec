@@ -1,6 +1,6 @@
 # netrec — Chrome/CDP network recorder for agentic workflows
 
-`netrec` attaches to a Chrome/Vivaldi tab you are driving manually (via the DevTools Protocol), records the network traffic into a local ArcadeDB store, and exposes it through a CLI so an AI agent (Claude Code) can see exactly what a click sent and synthesize replay code. It is a CLI alternative to an MCP server.
+`netrec` attaches to a Chrome/Vivaldi tab you are driving manually (via the DevTools Protocol, through cdpgate), records the network traffic into a local ArcadeDB store, and exposes it through a CLI so an AI agent (Claude Code) can see exactly what a click sent and synthesize replay code. It is a CLI alternative to an MCP server.
 
 ## Shape: one daemon, thin commands
 
@@ -17,51 +17,29 @@ There is a single persistent daemon. It holds the DB, owns the recorder, and ser
 
 ## Install
 
-The only prerequisite is a JDK 21 or newer (25 recommended) with `java.exe` on PATH. Grab the standalone zip from the [latest release](https://github.com/cdpai/netrec/releases/latest), unzip it anywhere, and run `install.cmd`:
+netrec reaches the browser through [cdpgate](https://github.com/cdpai/gate), which owns the browser and asks a human before any program may use it. Install and start cdpgate first. Then netrec is one file:
 
-```
-curl -L -o netrec.zip https://github.com/cdpai/netrec/releases/download/v0.2/netrec-0.2-win-x64.zip
-tar -xf netrec.zip
-netrec\install.cmd
-```
+- **Windows:** download `netrec.exe` from the [latest release](https://github.com/cdpai/netrec/releases/latest) and run its `install`:
+  ```
+  curl.exe -fLo netrec.exe https://github.com/cdpai/netrec/releases/latest/download/netrec.exe
+  .\netrec.exe install
+  ```
+  It copies itself to `%LOCALAPPDATA%\Programs\netrec`, puts that folder first on your user PATH, and takes away an old zip install (0.2 and earlier) if it finds one. No administrator rights. Open a **new** terminal afterwards.
+- **macOS** (one universal binary):
+  ```
+  curl -fLo /tmp/netrec https://github.com/cdpai/netrec/releases/latest/download/netrec && chmod +x /tmp/netrec && /tmp/netrec install
+  ```
 
-`install.cmd` points `netrec.exe` at the jar beside it, adds the folder to your user PATH, and puts a **"Start browser for netrec"** shortcut on your desktop. It needs no administrator rights and it is idempotent; `-NoPath` and `-NoShortcut` skip either half. Then open a **new** terminal and run `netrec config`. `HOWTO.md` in the zip walks through an actual capture.
+The exe fetches its jar from the release on first run and checks it against the SHA-256 it carries; it needs Java 25 or newer. The first run also builds a startup cache, about half a minute once; after that a command takes about a second.
 
-## Getting the browser recordable
-
-A browser only listens for the DevTools Protocol if it was given `--remote-debugging-port` **when it started**, and a browser that is already running ignores the flag entirely -- the second invocation hands the URL to the existing process and exits, no port opens, and nothing reports an error. That silence is the usual reason netrec appears not to work.
-
-So use the desktop shortcut, or `start-browser-debug.cmd`, rather than composing the command line yourself. It reads the port from netrec, notices a browser already running and offers to restart it (same profile, so logins survive), launches it, and then confirms the port is actually answering before claiming success.
-
-```
-start-browser-debug.cmd            # Vivaldi if present, else Chrome, else Edge
-start-browser-debug.cmd -Check    # report the port and what is running; change nothing
-start-browser-debug.cmd -Force    # close a running browser without asking
-start-browser-debug.cmd -Browser chrome
-```
-
-The first run builds a JDK AOT startup cache next to the jar — about half a minute and 30 MB, once. Every run afterwards takes about a second.
-
-## Build
-
-```
-netrec stop              # a running daemon holds the jar open, so clean would fail
-mvn clean package        # produces target/netrec.jar (shaded uber-jar)
-```
-
-Installed as a global command: `netrec.exe` (a jr.exe launcher) + `netrec.jrc`, pointing at `target/netrec.jar`. Rebuild updates it in place. (Plain alternative: `java -jar target/netrec.jar <args>`.)
-
-`make-dist.cmd` assembles the release zip: everything in `pkg/` plus the shaded jar plus a copy of `jr.exe` (taken from a sibling `jr` checkout or from PATH -- the binary is deliberately not kept in this repo). `make-dist.cmd -Build` runs the maven build first.
+`netrec update` moves an install to the newest release (`--check` only asks), `netrec --version` says which one you have, and `netrec install --uninstall` removes it. Recordings and settings in `~/cdpai/netrec` are kept by all three.
 
 ## Quickstart
 
-1. `netrec config --detect` — probes localhost and reports any browser already listening for CDP (`--adopt` saves the port it found). Plain `netrec config` shows the settings and the launch command. The port is randomized per install, deliberately not the well-known 9222.
-2. Launch the browser with that port (logged in, on the page you care about):
-   ```
-   vivaldi.exe --remote-debugging-port=<PORT>       (or chrome.exe)
-   ```
-3. `netrec tabs` — see the attachable targets.
-4. `netrec rec --tab <substring> -s assign` — attaches and returns. Non-zero exit unless attachment was **confirmed**, so "go ahead, do the thing" is never said over a dead recorder.
+1. `netrec config` — shows the mode (`gate`, through cdpgate), the data folder and the ports.
+2. `cdpg profiles` — which browser profiles exist.
+3. `netrec tabs --profiles Work --domains example.com` — the attachable targets. The first time, cdpgate shows its window and you approve netrec there. Without `--profiles` and `--domains` it asks for every profile and every website, which needs the passphrase.
+4. `netrec rec --tab <substring> -s assign --profiles Work --domains example.com` — attaches and returns. Non-zero exit unless attachment was **confirmed**, so "go ahead, do the thing" is never said over a dead recorder.
 5. `netrec mark "about to hit Save"` — stamp the timeline, then perform the action in the browser.
 6. Read it back:
    ```
@@ -71,6 +49,19 @@ Installed as a global command: `netrec.exe` (a jr.exe launcher) + `netrec.jrc`, 
    netrec curl <id> --reveal                    # ready-to-run replay with real auth
    ```
 7. `netrec rec stop -s assign`, and `netrec stop` when done.
+
+Every command takes `--help`.
+
+**Legacy:** `--direct` / `--port` connect to a browser started with `--remote-debugging-port` instead of going through cdpgate. That is how 0.2 worked. It is discouraged, because any program on the machine can then drive the browser with your logins.
+
+## Build
+
+```
+netrec stop                          # a running daemon holds the jar open, so clean would fail
+mvn -Djrexe clean package            # target/netrec.jar (shaded) and target/jr/netrec.exe, which runs that jar
+```
+
+`cdpai-gate-client` is on no repository: build [cdpai/gate](https://github.com/cdpai/gate) with `mvn install` first. A release is made by `release.ps1 -Version X.Y.Z [-Publish]`, from a copy of the pushed commit; it refuses a version that differs from the pom's.
 
 ## Selection and projection are separate jobs
 

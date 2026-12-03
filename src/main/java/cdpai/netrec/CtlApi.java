@@ -43,7 +43,7 @@ public final class CtlApi {
     public void closeQuietly() { try { rec.stopAll(); } catch (Exception ignore) {} }
 
     JsonNode ping() {
-        return J.obj().put("ok", true).put("version", J.VERSION)
+        return J.obj().put("ok", true).put("version", Version.VALUE)
             .put("pid", ProcessHandle.current().pid())
             .put("uptimeMs", System.currentTimeMillis() - started)
             .put("recording", rec.busy())

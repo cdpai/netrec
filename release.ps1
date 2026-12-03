@@ -11,7 +11,6 @@
 # netrec-<sha8>.jar, version.txt and SHA256SUMS. The update file netrec.json goes into the site working copy
 # ..\..\leasegate\leasegate.github.io\netrec\update\ only after every asset url answers; the script never
 # commits or pushes the site. $env:GH names the GitHub CLI to use (default: gh).
-# The older make-dist.ps1 (a Windows zip) is kept for the zip; this is the jr release.
 
 param([Parameter(Mandatory)][string]$Version, [switch]$Publish)
 $ErrorActionPreference = 'Stop'
@@ -27,6 +26,10 @@ $update = Join-Path $site "$name.json"
 
 # Only lines shaped like git's own output are trusted: a git wrapper that picks an identity may print a banner.
 function Sha([string]$ref) { @(git rev-parse $ref) | Where-Object { $_ -match '^[0-9a-f]{40}$' } | Select-Object -Last 1 }
+
+# The pom version is what a jar run without the exe reports, so it must be the release's own (0.3 shipped saying 0.2).
+$pomVersion = ([xml](Get-Content (Join-Path $PSScriptRoot 'pom.xml') -Raw)).project.version
+if ($pomVersion -ne ($Version -replace '-.*$', '')) { throw "pom.xml says $pomVersion, not $($Version -replace '-.*$', '') - set the pom version first" }
 
 if ($Publish) {
     $dirty = @(git status --porcelain) | Where-Object { $_ -match '^[ MADRCU?!]{2} ' }
@@ -78,9 +81,9 @@ Get-ChildItem $out | ForEach-Object { Write-Host ('  {0,-28} {1,7:N1} MB' -f $_.
 if (-not $Publish) { Write-Host "dry run - nothing published. Assets are in $out"; return }
 
 $assets = (Get-ChildItem $out -File | Where-Object Name -ne "$name.update.json").FullName
-$notes = "$name $Version. Windows: download $name.exe and put it on PATH; it fetches its jar from this release, checked against the sha256 it carries." +
-         "`n`nMac, in Terminal: curl -fLo ~/.local/bin/$name https://github.com/$repo/releases/download/$tag/$name && chmod +x ~/.local/bin/$name" +
-         "`n`nUpdate later with $name -Xjr:update. Needs cdpgate running (https://github.com/cdpai/gate/releases)."
+$notes = "$name $Version. Windows: download $name.exe and run: .\$name.exe install. It fetches its jar from this release, checked against the sha256 it carries." +
+         "`n`nMac, in Terminal: curl -fLo /tmp/$name https://github.com/$repo/releases/download/$tag/$name && chmod +x /tmp/$name && /tmp/$name install" +
+         "`n`nUpdate later with: $name update. Needs cdpgate running (https://github.com/cdpai/gate/releases)."
 if ($pre) { $notes += "`n`nThis is a pre-release: installed stable copies are not offered it." }
 $notesFile = Join-Path $work 'release-notes.md'
 [IO.File]::WriteAllText($notesFile, $notes + "`n")
@@ -108,4 +111,4 @@ Write-Host 'every asset url answers'
 
 New-Item -ItemType Directory -Force -Path $site | Out-Null
 Copy-Item (Join-Path $out "$name.update.json") $update -Force
-Write-Host "update file written to $update - commit and push the site repo to offer $Version to $name -Xjr:update"
+Write-Host "update file written to $update - commit and push the site repo to offer $Version to $name update"

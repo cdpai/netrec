@@ -6,10 +6,10 @@ import picocli.CommandLine.Command;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-@Command(name = "netrec", mixinStandardHelpOptions = true, version = "netrec " + J.VERSION,
+@Command(name = "netrec", scope = CommandLine.ScopeType.INHERIT, mixinStandardHelpOptions = true, versionProvider = Version.class,
     subcommands = { ConfigCmd.class, TabsCmd.class, RecCmd.class, ServeCmd.class, StatusCmd.class, StopCmd.class,
         LsCmd.class, ShowCmd.class, CurlCmd.class, CookiesCmd.class, SessionsCmd.class, MarkCmd.class,
-        MarksCmd.class, ClearCmd.class },
+        MarksCmd.class, ClearCmd.class, InstallCmd.class, UpdateCmd.class },
     description = "Record browser network traffic via the Chrome DevTools Protocol into a local ArcadeDB hub, "
         + "and expose it to the CLI / an AI agent so it can inspect what happened and synthesize replay code. "
         + "Architecture: one persistent daemon holds the DB and owns the recorder; every command (rec included) "

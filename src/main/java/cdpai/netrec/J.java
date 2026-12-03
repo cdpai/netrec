@@ -10,7 +10,6 @@ import java.util.regex.*;
 public final class J {
     public static final ObjectMapper OM = new ObjectMapper();
     public static final String
-        VERSION = "0.2",
         DB_NAME = "netrec",
         ROOT_USER = "root",
         ROOT_PW = "netrec_local";

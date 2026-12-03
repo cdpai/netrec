@@ -24,7 +24,3 @@ credentials.json
 /log/
 /backups/
 /config/
-
-# The shipped launcher is a copy of jr.exe, fetched at package time by make-dist.ps1 --
-# a binary in the repo goes stale silently, and jr is its own project.
-/pkg/netrec.exe
